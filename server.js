@@ -292,3 +292,16 @@ const PORT=process.env.PORT||3000;
 server.listen(PORT,"0.0.0.0",()=>{
   console.log("ROOM avviato sulla porta "+PORT);
 });
+function cardValue(c) {
+  if (c.joker) return 50;
+  if (c.rank === "2") return 15;
+  if (c.rank === "A") return 15;
+
+  if (c.rank === "3") {
+    return c.suit === "♥" || c.suit === "♦" ? 100 : 5;
+  }
+
+  if (["4","5","6","7"].includes(c.rank)) return 5;
+
+  return 10;
+}
