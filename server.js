@@ -271,8 +271,60 @@ io.on("connection",socket => {
     sendStates(room);
   });
 
-  socket.on("takeDiscard",() => {
-    error(socket,"La presa degli scarti sarà aggiunta successivamente.");
+ socket.on("takeDiscard",() => {
+    const room=rooms[socket.data.code];
+    if (!room || !room.started) return;
+
+    if (room.players[room.turn].id!==socket.id)
+      return error(socket,"Non è il tuo turno.");
+
+    if (room.drawn)
+      return error(socket,"Hai già pescato.");
+
+    if (room.discards.length===0)
+      return error(socket,"Non ci sono carte da prendere.");
+
+    if (room.stock.length===0)
+      return error(socket,"Mazzo di pesca esaurito.");
+
+    const hand=room.hands[socket.id];
+    const top=room.discards[room.discards.length-1];
+
+    if (isWild(top))
+      return error(socket,"Non puoi prendere gli scarti con un jolly.");
+
+    const matching=hand.filter(c =>
+      !isWild(c) && c.rank===top.rank
+    );
+
+    if (matching.length<2)
+      return error(socket,"Servono due carte naturali dello stesso valore.");
+
+    const firstTwo=matching.slice(0,2);
+    const tris=[...firstTwo,top];
+
+    const ids=firstTwo.map(c=>c.id);
+
+    ids.forEach(id=>{
+      const index=hand.findIndex(c=>c.id===id);
+      hand.splice(index,1);
+    });
+
+    room.discards.pop();
+
+    room.melds[socket.id].push({
+      cards:tris,
+      value:tris.reduce((sum,c)=>sum+cardValue(c),0)
+    });
+
+    hand.push(...room.discards);
+    room.discards=[];
+
+    hand.push(room.stock.pop());
+
+    room.drawn=true;
+
+    sendStates(room);
   });
 
   socket.on("disconnect",() => {
