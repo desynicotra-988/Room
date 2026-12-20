@@ -1,55 +1,107 @@
-<!doctype html>
-
+<!DOCTYPE html>
 <html lang="it">
-
 <head>
-
-<meta charset="utf-8">
-
-<meta name="viewport" content="width=device-width,initial-scale=1">
-
-<title>ROOM – Scala 40</title>
-
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROOM - Scala 40</title>
 <style>
-
-*{box-sizing:border-box}
-
-body{margin:0;background:#123d32;color:#fff;font-family:system-ui,sans-serif;padding:18px}
-
-main{max-width:760px;margin:auto}
-
-h1{text-align:center;letter-spacing:5px}
-
-.panel{background:#1d5948;border:1px solid #5b9b7f;border-radius:14px;padding:16px;margin:12px 0}
-
-input,button{font:inherit;border-radius:9px;padding:11px;border:0;margin:4px}
-
-input{max-width:100%;width:180px}
-
-button{background:#f0d27a;color:#24352b;font-weight:700}
-
-.cards{display:flex;flex-wrap:wrap;gap:7px}
-
-.card{background:#fff;color:#222;border-radius:8px;min-width:52px;padding:12px 5px;text-align:center;border:2px solid #ddd}
-
+body{font-family:Arial;background:#123d32;color:white;padding:20px;max-width:800px;margin:auto}
+.panel{background:#1d5948;padding:18px;border-radius:12px;margin:15px 0}
+input,button{padding:12px;margin:5px;border-radius:7px;font-size:16px}
+button{background:#f0d27a;border:0;font-weight:bold;cursor:pointer}
+.card{display:inline-block;background:white;color:#222;padding:12px;margin:5px;border-radius:8px;cursor:pointer}
 .red{color:#c22}
-
-.selected{outline:3px solid #f0d27a;transform:translateY(-4px)}
-
-.small{opacity:.85;font-size:.92rem}
-
+.selected{outline:4px solid gold}
 #game{display:none}
-
 </style>
-
 </head>
-
 <body>
-
-<main>
-
-<h1>ROOM</h1>
+<h1 style="text-align:center">ROOM</h1>
 
 <div class="panel" id="lobby">
+<p>Gioca online con un'altra persona usando un codice stanza.</p>
+<input id="name" placeholder="Il tuo nome">
+<button id="create">Crea stanza</button>
+<hr>
+<input id="code" placeholder="Codice stanza">
+<button id="join">Entra</button>
+<p id="message"></p>
+</div>
 
-<p>Gioca online con un'altra perso
+<div class="panel" id="game">
+<h2>Stanza: <span id="roomCode"></span></h2>
+<p id="players"></p>
+<p id="status"></p>
+<button id="start">Inizia partita</button>
+<button id="draw">Pesca 2 carte</button>
+<button id="take">Prendi gli scarti</button>
+<button id="meld">Cala combinazione</button>
+<button id="discard">Scarta carta selezionata</button>
+<h3>Le tue carte</h3>
+<div id="hand"></div>
+<h3>Combinazioni sul tavolo</h3>
+<div id="melds"></div>
+<p id="table"></p>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const socket=io();
+let selected=[];
+let currentState=null;
+
+const $=id=>document.getElementById(id);
+function message(t){$("message").textContent=t;}
+socket.on("connect",()=>message("Collegato al server."));
+socket.on("connect_error",()=>message("Connessione non riuscita. Riprova."));
+socket.on("errorMsg",t=>{message(t);$("status").textContent=t;});
+socket.on("joined",data=>{
+$("lobby").style.display="none";
+$("game").style.display="block";
+$("roomCode").textContent=data.code;
+$("status").textContent="Stanza creata. Condividi il codice con l'altro giocatore.";
+});
+socket.on("state",s=>{
+currentState=s;
+$("players").textContent=s.players.map((p,i)=>
+(p.name||"Giocatore")+" - "+p.score+" punti"+(p.connected?"":" (disconnesso)")
+).join(" | ");
+$("status").textContent=s.started?
+(s.players[s.turn]?.name+" è di turno. Carte nel mazzo: "+s.stockCount):
+"In attesa di iniziare.";
+$("start").style.display=s.players.length===2&&!s.started?"inline-block":"none";
+$("hand").innerHTML="";
+selected=[];
+(s.hand||[]).forEach(c=>{
+let el=document.createElement("span");
+el.className="card "+("♥♦".includes(c.suit)?"red ":"");
+el.textContent=c.joker?"JOLLY":c.rank+c.suit;
+el.onclick=()=>{
+if(selected.includes(c.id)){selected=selected.filter(x=>x!==c.id);el.classList.remove("selected");}
+else{selected.push(c.id);el.classList.add("selected");}
+};
+$("hand").appendChild(el);
+});
+$("melds").innerHTML="";
+(s.melds||[]).forEach(m=>{
+let d=document.createElement("div");
+d.textContent=m.cards.map(c=>c.rank+c.suit).join("  ")+" — "+m.value+" punti";
+$("melds").appendChild(d);
+});
+$("table").textContent=s.discardTop?
+"Carta in cima agli scarti: "+s.discardTop.rank+s.discardTop.suit:
+"Nessuna carta negli scarti.";
+});
+$("create").onclick=()=>socket.emit("create",{name:$("name").value});
+$("join").onclick=()=>socket.emit("join",{name:$("name").value,code:$("code").value});
+$("start").onclick=()=>socket.emit("start");
+$("draw").onclick=()=>socket.emit("draw");
+$("take").onclick=()=>socket.emit("takeDiscard");
+$("meld").onclick=()=>socket.emit("meld",{ids:selected});
+$("discard").onclick=()=>{
+if(selected.length!==1){$("status").textContent="Seleziona una sola carta da scartare.";return;}
+socket.emit("discard",{id:selected[0]});
+};
+</script>
+</body>
+</html>
