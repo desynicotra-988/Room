@@ -1,0 +1,14 @@
+{
+  "name": "room-card-game",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ROOM - prototipo multiplayer di gioco di carte",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}
